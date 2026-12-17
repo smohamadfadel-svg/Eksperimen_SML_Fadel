@@ -1,0 +1,56 @@
+
+name: CI Retraining Model
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Workflow-CI/MLProject/**"
+      - "Workflow-CI/.github/workflows/ci.yml"
+
+permissions:
+  contents: write
+
+env:
+  IMAGE: ${{ secrets.DOCKERHUB_USERNAME }}/breast-cancer-model
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.7"
+
+      - name: Install dependencies
+        run: pip install mlflow==2.19.0 scikit-learn==1.5.2 pandas==2.2.3 numpy==2.2.1 "setuptools<81"
+
+      - name: Run MLflow Project
+        run: mlflow run Workflow-CI/MLProject --env-manager=local
+
+      - name: Ambil run_id
+        run: echo "RUN_ID=$(cat Workflow-CI/MLProject/run_id.txt)" >> "$GITHUB_ENV"
+
+      - name: Simpan artefak ke repository
+        run: |
+          mkdir -p artifacts/$RUN_ID
+          mlflow artifacts download -r $RUN_ID -d artifacts/$RUN_ID
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -f artifacts/$RUN_ID
+          git commit -m "chore: artefak model $RUN_ID" || echo "Tidak ada perubahan artefak"
+          git push
+
+      - name: Build Docker image
+        run: mlflow models build-docker -m "runs:/$RUN_ID/model" -n "$IMAGE:latest"
+
+      - uses: docker/login-action@v3
+        with:
+          username: ${{ secrets.DOCKERHUB_USERNAME }}
+          password: ${{ secrets.DOCKERHUB_TOKEN }}
+
+      - name: Push ke Docker Hub
+        run: docker push "$IMAGE:latest"

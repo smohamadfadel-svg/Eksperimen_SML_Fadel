@@ -1,0 +1,5 @@
+flask
+requests
+psutil
+prometheus-client==0.21.1
+pandas==2.2.3

@@ -1,0 +1,38 @@
+
+name: Preprocessing Otomatis
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "Eksperimen_SML_MOHAMAD-FADEL-SALEH/breast_cancer_raw/**"
+      - "Eksperimen_SML_MOHAMAD-FADEL-SALEH/preprocessing/automate_*.py"
+      - "Eksperimen_SML_MOHAMAD-FADEL-SALEH/.github/workflows/preprocessing.yml"
+
+permissions:
+  contents: write
+
+jobs:
+  preprocess:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12.7"
+      - name: Install dependencies
+        run: pip install -r Eksperimen_SML_MOHAMAD-FADEL-SALEH/requirements.txt
+      - name: Run preprocessing
+        run: python Eksperimen_SML_MOHAMAD-FADEL-SALEH/preprocessing/automate_MOHAMAD-FADEL-SALEH.py
+      - uses: actions/upload-artifact@v4
+        with:
+          name: breast_cancer_preprocessing
+          path: Eksperimen_SML_MOHAMAD-FADEL-SALEH/preprocessing/breast_cancer_preprocessing
+      - name: Commit dataset terbaru
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Eksperimen_SML_MOHAMAD-FADEL-SALEH/preprocessing/breast_cancer_preprocessing
+          git diff --cached --quiet || git commit -m "chore: update dataset hasil preprocessing"
+          git push
